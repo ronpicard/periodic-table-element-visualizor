@@ -66,3 +66,7 @@ Pushes to `main` run [.github/workflows/deploy-pages.yml](.github/workflows/depl
 ## Contributing
 
 Private repository. Open issues or pull requests on GitHub if you have access.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
