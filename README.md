@@ -19,7 +19,9 @@ Open the URL shown in the terminal (default `http://localhost:5173`).
 
 1. Select an element on the periodic table grid.
 2. Use the right panel to rotate the 3D model (drag) and zoom (scroll).
-3. Read proton, neutron, electron, and shell counts plus discovery, isotopes, uses, and origin notes below the viewer.
+3. Read particle counts and shell populations in the inspector, with discovery, isotopes, uses, and origin in the element notes.
+4. Search by name, symbol, or atomic number and press Enter to select an exact match, or the first partial match. Select an element family to highlight its members.
+5. Pause the atom animation, adjust orbit speed (0.5× / 1× / 2×), toggle electron trails, or smoothly reset the view. Previous/Next explores neighboring elements. On phones, swipe across the table to see all groups.
 
 ## Configuration
 

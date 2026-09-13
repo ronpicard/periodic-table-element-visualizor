@@ -1,17 +1,17 @@
 import type { ElementCategory } from '@/shared/types/element';
 
 export const CATEGORY_COLORS: Record<ElementCategory, string> = {
-  'alkali-metal': '#ff6b6b',
-  'alkaline-earth': '#ffa94d',
-  'transition-metal': '#ffd43b',
-  'post-transition': '#69db7c',
-  metalloid: '#38d9a9',
-  nonmetal: '#4dabf7',
-  halogen: '#748ffc',
-  'noble-gas': '#da77f2',
-  lanthanide: '#f783ac',
-  actinide: '#e599f7',
-  unknown: '#868e96',
+  'alkali-metal': '#ed929b',
+  'alkaline-earth': '#e9b883',
+  'transition-metal': '#d4c481',
+  'post-transition': '#89bba2',
+  metalloid: '#77c9bb',
+  nonmetal: '#8ab8de',
+  halogen: '#acade8',
+  'noble-gas': '#c5a0dc',
+  lanthanide: '#d79eaf',
+  actinide: '#b8a1ce',
+  unknown: '#a0aab7',
 };
 
 export const CATEGORY_LABELS: Record<ElementCategory, string> = {

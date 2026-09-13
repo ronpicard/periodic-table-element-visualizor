@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `README.md`, `CHANGELOG.md`, and `REQUIREMENTS.md` per project documentation rules.
+- Element search by name, symbol, or atomic number, with selectable family highlights and matching counts.
+- Atom animation pause/play, reset-view controls, and previous/next element navigation.
+- Glowing electron cores with optional fading trails, plus 0.5×, 1×, and 2× orbit speed controls.
 
 ### Fixed
 
@@ -18,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Default selected element on load is Oganesson (Og, 118).
+- Refreshed the interface with a wider periodic table, mint accents, clear group and period labels, a focused atom inspector, and element notes below the table.
+- Mobile layouts keep readable element tiles in a horizontally scrollable table; atom framing adapts to the available canvas size.
+- Atom animation starts paused when reduced motion is preferred.
+- Element selections reveal shells in sequence and ease the camera into position without recreating the 3D canvas; reset follows a smooth arc around the nucleus.
+- Electron rendering uses instanced particles and shared trail buffers; motion is synchronized and avoids large jumps after returning from a background tab.
 
 ## [1.0.0] - 2026-05-25
 

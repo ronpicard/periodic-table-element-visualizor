@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { InstancedMesh, Mesh } from 'three';
+import type { Group, InstancedMesh, MeshBasicMaterial } from 'three';
 import { Object3D, Quaternion, Vector3 } from 'three';
 import type { ElectronOrbitLayout } from '@/shared/lib/atom-structure';
 import {
@@ -9,15 +9,32 @@ import {
   getNucleusLayout,
 } from '@/shared/lib/atom-structure';
 import type { ElementDetails } from '@/shared/types/element';
+import { ElectronParticles } from './ElectronParticles';
+import {
+  easeOutCubic,
+  getMotionDelta,
+  type AtomMotionRef,
+} from './atom-motion';
 
 interface AtomModelProps {
   element: ElementDetails;
+  playing: boolean;
+  motion: AtomMotionRef;
+  trails: boolean;
+  reducedMotion: boolean;
 }
 
 const PROTON_COLOR = '#4dabf7';
 const NEUTRON_COLOR = '#868e96';
-const ELECTRON_COLOR = '#ff4757';
-const SHELL_COLORS = ['#ffd43b', '#69db7c', '#748ffc', '#da77f2', '#ff922b', '#38d9a9', '#e599f7'];
+const SHELL_COLORS = [
+  '#ffd43b',
+  '#69db7c',
+  '#748ffc',
+  '#da77f2',
+  '#ff922b',
+  '#38d9a9',
+  '#e599f7',
+];
 
 function InstancedNucleonLayer({
   positions,
@@ -70,89 +87,78 @@ function InstancedNucleonLayer({
   );
 }
 
-function Nucleus({ element }: { element: ElementDetails }) {
+function Nucleus({
+  element,
+  motion,
+}: {
+  element: ElementDetails;
+  motion: AtomMotionRef;
+}) {
+  const nucleusRef = useRef<Group>(null);
+  useFrame(() => {
+    if (!nucleusRef.current) return;
+    nucleusRef.current.rotation.y = motion.current.elapsed * 0.12;
+    nucleusRef.current.rotation.x =
+      Math.sin(motion.current.elapsed * 0.16) * 0.12;
+  });
   const { protons, neutrons, particleScale } = useMemo(
     () => getNucleusLayout(element.atomicNumber, element.neutrons),
     [element.atomicNumber, element.neutrons],
   );
 
   return (
-    <group>
-      <InstancedNucleonLayer positions={neutrons} color={NEUTRON_COLOR} scale={particleScale} />
-      <InstancedNucleonLayer positions={protons} color={PROTON_COLOR} scale={particleScale} />
+    <group ref={nucleusRef}>
+      <InstancedNucleonLayer
+        positions={neutrons}
+        color={NEUTRON_COLOR}
+        scale={particleScale}
+      />
+      <InstancedNucleonLayer
+        positions={protons}
+        color={PROTON_COLOR}
+        scale={particleScale}
+      />
     </group>
   );
 }
 
 const ORBIT_AXIS = new Vector3(0, 0, 1);
 
-function getOrbitBasis(normal: [number, number, number]) {
-  const normalVector = new Vector3(...normal);
-  const reference = Math.abs(normalVector.z) < 0.9 ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
-  const tangentU = new Vector3().crossVectors(normalVector, reference).normalize();
-  const tangentV = new Vector3().crossVectors(normalVector, tangentU).normalize();
-
-  return {
-    tangentU: tangentU.toArray() as [number, number, number],
-    tangentV: tangentV.toArray() as [number, number, number],
-  };
-}
-
-function OrbitalRing({ orbit, color }: { orbit: ElectronOrbitLayout; color: string }) {
-  const alignment = useMemo(() => {
-    const quaternion = new Quaternion();
-    quaternion.setFromUnitVectors(ORBIT_AXIS, new Vector3(...orbit.normal));
-    return quaternion;
-  }, [orbit.normal]);
-
+function OrbitalRing({
+  orbit,
+  color,
+  reveal,
+}: {
+  orbit: ElectronOrbitLayout;
+  color: string;
+  reveal: { current: number };
+}) {
+  const materialRef = useRef<MeshBasicMaterial>(null);
+  const alignment = useMemo(
+    () =>
+      new Quaternion().setFromUnitVectors(
+        ORBIT_AXIS,
+        new Vector3(...orbit.normal),
+      ),
+    [orbit.normal],
+  );
+  useFrame(() => {
+    if (materialRef.current)
+      materialRef.current.opacity = reveal.current * 0.24;
+  });
   return (
     <group quaternion={alignment}>
       <mesh>
-        <torusGeometry args={[orbit.radius, 0.014, 8, 96]} />
-        <meshBasicMaterial color={color} transparent opacity={0.42} />
+        <torusGeometry args={[orbit.radius, 0.011, 6, 128]} />
+        <meshBasicMaterial
+          ref={materialRef}
+          color={color}
+          transparent
+          depthWrite={false}
+          opacity={0}
+        />
       </mesh>
     </group>
-  );
-}
-
-function OrbitingElectron({
-  orbit,
-  phase,
-}: {
-  orbit: ElectronOrbitLayout;
-  phase: number;
-}) {
-  const meshRef = useRef<Mesh>(null);
-  const basis = useMemo(() => getOrbitBasis(orbit.normal), [orbit.normal]);
-
-  useFrame(({ clock }) => {
-    const mesh = meshRef.current;
-    if (!mesh) {
-      return;
-    }
-
-    const angle = phase + clock.getElapsedTime() * orbit.angularSpeed;
-    const [ux, uy, uz] = basis.tangentU;
-    const [vx, vy, vz] = basis.tangentV;
-    const radius = orbit.radius;
-
-    mesh.position.set(
-      radius * (Math.cos(angle) * ux + Math.sin(angle) * vx),
-      radius * (Math.cos(angle) * uy + Math.sin(angle) * vy),
-      radius * (Math.cos(angle) * uz + Math.sin(angle) * vz),
-    );
-  });
-
-  return (
-    <mesh ref={meshRef}>
-      <sphereGeometry args={[0.065, 12, 12]} />
-      <meshStandardMaterial
-        color={ELECTRON_COLOR}
-        emissive={ELECTRON_COLOR}
-        emissiveIntensity={0.9}
-        roughness={0.2}
-      />
-    </mesh>
   );
 }
 
@@ -160,44 +166,79 @@ function ElectronShell({
   shellIndex,
   electronCount,
   shellColor,
+  playing,
+  motion,
+  trails,
+  reducedMotion,
 }: {
   shellIndex: number;
   electronCount: number;
   shellColor: string;
+  playing: boolean;
+  motion: AtomMotionRef;
+  trails: boolean;
+  reducedMotion: boolean;
 }) {
+  const groupRef = useRef<Group>(null);
+  const age = useRef(0);
+  const reveal = useRef(0);
   const orbits = useMemo(
     () => getElectronOrbitalLayout(shellIndex, electronCount),
     [shellIndex, electronCount],
   );
 
+  useFrame((_, delta) => {
+    const group = groupRef.current;
+    if (!group) return;
+    // A paused or reduced-motion selection is presented immediately.
+    age.current =
+      playing && !reducedMotion ? age.current + getMotionDelta(delta) : 10;
+    const progress = easeOutCubic((age.current - shellIndex * 0.075) / 0.7);
+    reveal.current = progress;
+    group.visible = progress > 0;
+    group.scale.setScalar(0.72 + progress * 0.28);
+  }, -1);
+
   return (
-    <group>
-      {orbits.map((orbit, orbitIndex) => (
-        <group key={`${shellIndex}-${orbitIndex}-${orbit.normal.join(',')}`}>
-          <OrbitalRing orbit={orbit} color={shellColor} />
-          {orbit.phases.map((phase, electronIndex) => (
-            <OrbitingElectron
-              key={`${orbitIndex}-${electronIndex}`}
-              orbit={orbit}
-              phase={phase}
-            />
-          ))}
-        </group>
+    <group ref={groupRef} visible={false}>
+      {orbits.map((orbit, index) => (
+        <OrbitalRing
+          key={index}
+          orbit={orbit}
+          color={shellColor}
+          reveal={reveal}
+        />
       ))}
+      <ElectronParticles
+        orbits={orbits}
+        shellIndex={shellIndex}
+        motion={motion}
+        trails={trails}
+      />
     </group>
   );
 }
 
-export function AtomModel({ element }: AtomModelProps) {
+export function AtomModel({
+  element,
+  playing,
+  motion,
+  trails,
+  reducedMotion,
+}: AtomModelProps) {
   return (
     <group>
-      <Nucleus element={element} />
+      <Nucleus element={element} motion={motion} />
       {element.electronShells.map((count, shellIndex) => (
         <ElectronShell
           key={shellIndex}
           shellIndex={shellIndex}
           electronCount={count}
           shellColor={SHELL_COLORS[shellIndex % SHELL_COLORS.length]}
+          playing={playing}
+          motion={motion}
+          trails={trails}
+          reducedMotion={reducedMotion}
         />
       ))}
     </group>
