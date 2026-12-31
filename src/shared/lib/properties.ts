@@ -132,4 +132,4 @@ export function rampColor(t: number): string {
 }
 
 /** Ink that stays readable on the ramp colour. */
-export const rampInk = (t: number) => (t > 0.4 ? '#010403' : '#ffffff');
+export const rampInk = (t: number) => (t > 0.405 ? '#000000' : '#ffffff');
