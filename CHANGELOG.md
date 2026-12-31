@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-31
+
+### Added
+
+- s, p, d and f orbitals computed from the real wavefunctions, as surfaces or clouds that can be cut open.
+- Electron configurations from NIST with orbital boxes. Exceptions such as chromium and copper are pointed out.
+- Trend maps and charts for electronegativity, radius, ionization energy, density, melting point and boiling point.
+- A temperature view from absolute zero to 6,000 K.
+- Fourteen balanced reactions with their energy.
+- Natural isotope shares, or half-lives for radioactive elements.
+- Links that open a chosen element and view.
+- Tests, linting and a data check, run before every deployment.
+
+### Changed
+
+- On phones the table folds into three blocks, and details open in a sheet.
+- Element data now comes from NIST, IUPAC CIAAW, PubChem and the CRC Handbook. Estimates and predictions are marked.
+- Fonts are bundled instead of loaded from Google.
+- Orbit speed and trail settings are gone. Electrons are now colored by subshell.
+
+### Fixed
+
+- Shells were filled 2, 8, 18, 32 in order, which was wrong from potassium onward.
+- Neutron counts came from rounded average weights, giving isotopes that do not occur in nature, such as copper-64.
+- The table and element card were clipped on phones.
+- Scrolling the page over the atom zoomed the atom instead.
+- Corrected about 60 statements in the element notes.
+
+## [1.1.0] - 2026-09-13
+
 ### Added
 
 - `README.md`, `CHANGELOG.md`, and `REQUIREMENTS.md` per project documentation rules.

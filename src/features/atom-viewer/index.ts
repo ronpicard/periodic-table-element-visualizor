@@ -1,1 +1,1 @@
-export { AtomViewer } from '@/features/atom-viewer/AtomViewer';
+export { AtomView } from './AtomView';

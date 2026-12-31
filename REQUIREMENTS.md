@@ -2,46 +2,36 @@
 
 ## Periodic table
 
-- The app MUST display all 118 elements in standard periodic table grid positions (including lanthanide and actinide rows).
-- Each tile MUST show atomic number, symbol, and name (name MAY hide on very narrow viewports).
-- Tiles MUST be color-coded by element category with a visible legend.
-- Clicking a tile MUST select that element and update the atom viewer and facts panel.
-- The selected tile MUST have a distinct visual state accessible to keyboard and pointer users.
+- The app MUST show all 118 elements in standard positions on wide screens.
+- Below 720 px the table MUST fold into blocks with readable tiles and MUST NOT scroll sideways, down to 320 px.
+- Every tile MUST work with touch, mouse and keyboard, and MUST be announced with its name and current value.
 
-## Atom viewer
+## Atom
 
-- The viewer MUST render a 3D Bohr-style model for the selected element.
-- The nucleus MUST show the correct proton count (atomic number) and neutron count (from rounded atomic mass).
-- Protons and neutrons MUST be distributed through the nucleus volume, not segregated into inner/outer layers.
-- Electrons MUST orbit on paths matching subshell structure (s, p, d, f) for the filled shell configuration.
-- Inner electron shells MUST orbit faster than outer shells (Bohr-style angular speed scaling).
-- Users MUST be able to rotate the model by dragging and zoom with scroll/wheel.
-- The viewer MUST show proton, neutron, electron, and per-shell electron counts.
+- Electron configurations MUST match the NIST ground states, including exceptions, and MUST name the exception.
+- Configurations NIST does not list as measured or calculated MUST be marked as predicted.
+- Neutron counts MUST come from a real isotope: the most common one, or the longest-lived one.
+- Orbitals MUST be computed from the hydrogen-like wavefunctions for s, p, d and f.
+- The page MUST still scroll when a swipe or wheel starts on the 3D model.
 
-## Element information
+## Data
 
-- For each element, the app MUST show short text for: discovery (when/where/how), known isotopes, common uses, notable characteristics, and whether it is natural, synthetic, or both.
-- Facts MUST update when the user selects a different element.
+- Values MUST come from the sources named in the README and be rebuilt from `data/`.
+- Estimates and predictions MUST look different from measured values. Missing values MUST NOT be guessed.
+- Every reaction MUST balance, and its energy MUST be calculated from formation enthalpies.
 
 ## Presentation
 
-- The layout MUST use the available viewport width on desktop (no arbitrary narrow max-width cap on the main app).
-- The UI MUST remain usable on mobile (stacked layout, simplified tiles where needed).
-- The app MUST respect `prefers-reduced-motion` for CSS transitions.
+- Text MUST meet WCAG AA contrast.
+- With reduced motion preferred, the atom MUST start paused and reactions MUST wait for the button.
+- The app MUST NOT load anything from third-party hosts.
 
 ## Deployment
 
-- Production builds MUST use the GitHub Pages base path `/periodic-table-element-visualizor/`.
-- Pushes to `main` MUST trigger an automated build and GitHub Pages deploy via GitHub Actions.
-
-## Technical constraints
-
-- Runtime MUST be Node.js 20 or newer (see `package.json` `engines`).
-- Source MUST follow feature-first layout under `src/features/` with shared code in `src/shared/`.
-- Dependencies MUST stay on maintained stable major versions (no alpha/beta on main).
+- Production builds MUST use the base path `/periodic-table-element-visualizor/`.
+- Pushes to `main` MUST run the checks, then deploy to GitHub Pages.
 
 ## Non-goals
 
-- Quantum-mechanical orbital shapes (probability clouds, nodal surfaces).
-- Chemical bonding, ions, or molecular visualization.
-- User accounts, persistence, or editable element data.
+- Simulating chemistry. The app shows a small, checked set of reactions.
+- Accounts or saved data.

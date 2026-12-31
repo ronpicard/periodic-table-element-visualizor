@@ -1,212 +1,140 @@
-import { useMemo, useState } from 'react';
-import { ElementTile } from '@/features/periodic-table/ElementTile';
-import { Icon } from '@/shared/components/Icon';
-import { CATEGORY_COLORS, CATEGORY_LABELS } from '@/shared/lib/category-colors';
-import { ELEMENTS } from '@/shared/data/elements';
-import type { Element, ElementCategory } from '@/shared/types/element';
+import { useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import type { ViewState } from '@/shared/hooks/use-url-state';
+import { useMediaQuery } from '@/shared/hooks/use-media-query';
+import { getFoldedSections, getWideCells, moveFocus, type Cell, type Direction } from './table-layout';
+import { paintTile, type Highlight } from './tile-paint';
+
+const wideCells = getWideCells();
+const foldedSections = getFoldedSections();
+const KEYS: Record<string, Direction> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+};
+
+// One continuous coordinate space, so arrow keys can cross between blocks.
+const foldedCells: Cell[] = foldedSections.flatMap((section, i) =>
+  section.cells.map((cell) => ({ ...cell, row: cell.row + i * 20 })),
+);
 
 interface PeriodicTableProps {
-  selectedAtomicNumber: number;
-  onSelect: (element: Element) => void;
+  state: ViewState;
+  highlight: Highlight | null;
+  /** Selects an element; `open` is false when just moving with arrow keys. */
+  onSelect: (z: number, open: boolean) => void;
+  /** The current view's controls, set into the table's empty corner. */
+  children: ReactNode;
 }
 
-const LEGEND_CATEGORIES = Object.keys(CATEGORY_LABELS) as ElementCategory[];
+export function PeriodicTable({ state, highlight, onSelect, children }: PeriodicTableProps) {
+  const folded = useMediaQuery('(max-width: 719px)');
+  const root = useRef<HTMLDivElement>(null);
+  const cells = folded ? foldedCells : wideCells;
 
-export function PeriodicTable({
-  selectedAtomicNumber,
-  onSelect,
-}: PeriodicTableProps) {
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<ElementCategory | null>(null);
-  const selected = ELEMENTS.find(
-    (element) => element.atomicNumber === selectedAtomicNumber,
-  )!;
-  const matches = useMemo(() => {
-    const search = query.trim().toLowerCase();
-    return ELEMENTS.filter(
-      (element) =>
-        (!category || element.category === category) &&
-        (!search ||
-          element.name.toLowerCase().includes(search) ||
-          element.symbol.toLowerCase().includes(search) ||
-          String(element.atomicNumber) === search),
-    );
-  }, [query, category]);
-  const matchingNumbers = new Set(
-    matches.map((element) => element.atomicNumber),
+  const handleKeys = (event: KeyboardEvent) => {
+    const direction = KEYS[event.key];
+    if (!direction || !(event.target instanceof HTMLElement) || !event.target.dataset.z) return;
+    event.preventDefault();
+    const next = moveFocus(cells, Number(event.target.dataset.z), direction);
+    root.current?.querySelector<HTMLButtonElement>(`[data-z="${next}"]`)?.focus();
+    onSelect(next, false);
+  };
+
+  const tiles = useMemo(
+    () =>
+      new Map(
+        cells.map(({ element }) => [element.z, { element, paint: paintTile(element, state, highlight) }]),
+      ),
+    [cells, state, highlight],
   );
-  const filtering = Boolean(query.trim() || category);
+
+  const renderTile = ({ element, row, column }: Cell) => {
+    const { paint } = tiles.get(element.z)!;
+    const selected = element.z === state.z;
+    return (
+      <button
+        key={element.z}
+        type="button"
+        className="tile"
+        data-z={element.z}
+        data-predicted={paint.predicted || undefined}
+        data-missing={paint.missing || undefined}
+        data-dimmed={paint.dimmed || undefined}
+        style={{ ...paint.style, gridRow: row, gridColumn: column }}
+        aria-pressed={selected}
+        aria-label={`${element.name}, ${element.z}${paint.spoken ? `, ${paint.spoken}` : ''}`}
+        title={element.name}
+        tabIndex={selected ? 0 : -1}
+        onClick={() => onSelect(element.z, true)}
+      >
+        <span className="tile__number">{element.z}</span>
+        <span className="tile__symbol">{element.symbol}</span>
+        {paint.note ? (
+          <span className="tile__note">{paint.note}</span>
+        ) : (
+          <span className="tile__name" data-long={element.name.length > 8 || undefined}>{element.name}</span>
+        )}
+      </button>
+    );
+  };
+
+  if (folded) {
+    return (
+      <div className="table-folded" ref={root} onKeyDown={handleKeys}>
+        {children}
+        {foldedSections.map((section) => (
+          <section key={section.id} className="block" aria-label={section.title}>
+            <h2>{section.title}</h2>
+            <div className="block__body">
+              <div className="block__periods" aria-hidden="true">
+                {section.rows.map(({ row, label }) => (
+                  <span key={row} style={{ gridRow: row }}>
+                    {label}
+                  </span>
+                ))}
+              </div>
+              <div
+                className="block__grid"
+                style={{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }}
+              >
+                {section.cells.map(renderTile)}
+              </div>
+              {section.groups.length > 0 && (
+                <div
+                  className="block__groups"
+                  aria-hidden="true"
+                  style={{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }}
+                >
+                  {section.groups.map((group) => (
+                    <span key={group}>{group}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
+    );
+  }
 
   return (
-    <section
-      className="panel periodic-table"
-      aria-labelledby="periodic-table-title"
-    >
-      <header className="periodic-table__header">
-        <div className="periodic-table__heading">
-          <h2 id="periodic-table-title" className="panel__title">
-            Periodic table
-          </h2>
-          <span className="subtle-tag">01 — 118</span>
-        </div>
-        <form
-          className="element-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const search = query.trim().toLowerCase();
-            const exactMatch = matches.find((element) =>
-              [
-                element.name.toLowerCase(),
-                element.symbol.toLowerCase(),
-                String(element.atomicNumber),
-              ].includes(search),
-            );
-            const match = exactMatch ?? matches[0];
-            if (match) onSelect(match);
-          }}
-        >
-          <Icon name="search" />
-          <input
-            aria-label="Search elements"
-            placeholder="Name, symbol, or number…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setQuery('');
-            }}
-          />
-          {query && (
-            <button
-              className="icon-button"
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setQuery('')}
-            >
-              <Icon name="close" />
-            </button>
-          )}
-        </form>
-      </header>
-      <p className="periodic-table__scroll-hint">
-        Swipe to explore all 18 groups <span aria-hidden="true">↔</span>
-      </p>
-
-      <div
-        className="periodic-table__scroll"
-        tabIndex={0}
-        role="region"
-        aria-label="Periodic table, scroll horizontally on smaller screens"
-      >
-        <div
-          className="periodic-table__grid"
-          role="group"
-          aria-label="Periodic table of elements"
-        >
-          {Array.from({ length: 18 }, (_, index) => (
-            <span
-              key={`group-${index}`}
-              className="table-axis"
-              style={{ gridRow: 1, gridColumn: index + 2 }}
-            >
-              {index + 1}
-            </span>
-          ))}
-          {Array.from({ length: 7 }, (_, index) => (
-            <span
-              key={`period-${index}`}
-              className="table-axis table-axis--period"
-              style={{ gridRow: index + 2, gridColumn: 1 }}
-            >
-              {index + 1}
-            </span>
-          ))}
-          <div
-            className="table-feature"
-            style={{
-              ['--element-color' as string]: CATEGORY_COLORS[selected.category],
-            }}
-          >
-            <div
-              key={selected.atomicNumber}
-              className="table-feature__tile element-reveal"
-              aria-hidden="true"
-            >
-              <span>{selected.atomicNumber}</span>
-              <strong>{selected.symbol}</strong>
-              <small>{selected.atomicMass.toFixed(3)}</small>
-            </div>
-            <div className="table-feature__copy">
-              <span className="eyebrow">A closer look</span>
-              <strong>{selected.name}</strong>
-              <p>
-                Select an element.
-                <br />
-                Discover what&apos;s inside.
-              </p>
-            </div>
-            <Icon name="arrowUpRight" className="table-feature__arrow" />
-          </div>
-          {ELEMENTS.map((element) => (
-            <ElementTile
-              key={element.atomicNumber}
-              element={element}
-              selected={element.atomicNumber === selectedAtomicNumber}
-              dimmed={filtering && !matchingNumbers.has(element.atomicNumber)}
-              onSelect={onSelect}
-            />
-          ))}
-          <span className="series-label" style={{ gridRow: 10 }}>
-            <span>58–71</span> Lanthanides <span>↳</span>
-          </span>
-          <span className="series-label" style={{ gridRow: 11 }}>
-            <span>90–103</span> Actinides <span>↳</span>
-          </span>
-        </div>
+    <div className="table-wide" ref={root} onKeyDown={handleKeys} role="group" aria-label="Periodic table">
+      <div className="table-wide__groups" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, i) => (
+          <span key={i}>{i + 1}</span>
+        ))}
       </div>
-
-      <div className="periodic-table__legend-wrap">
-        <div className="periodic-table__legend-header">
-          <p className="eyebrow">Element families</p>
-          <p className="filter-status" role="status">
-            {filtering
-              ? `${matches.length} matching element${matches.length === 1 ? '' : 's'}`
-              : 'Select a family to highlight'}
-            {filtering && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCategory(null);
-                  setQuery('');
-                }}
-              >
-                Clear
-              </button>
-            )}
-          </p>
-        </div>
-        <div
-          className="periodic-table__legend"
-          role="group"
-          aria-label="Highlight element family"
-        >
-          {LEGEND_CATEGORIES.map((family) => (
-            <button
-              type="button"
-              key={family}
-              aria-pressed={category === family}
-              className={
-                category && category !== family ? 'legend-filter--dimmed' : ''
-              }
-              onClick={() => setCategory(category === family ? null : family)}
-              style={{ ['--element-color' as string]: CATEGORY_COLORS[family] }}
-            >
-              <span className="periodic-table__legend-swatch" />
-              {CATEGORY_LABELS[family]}
-            </button>
-          ))}
-        </div>
+      <div className="table-wide__grid">
+        <div className="table-wide__corner">{children}</div>
+        {wideCells.map(renderTile)}
+        <p className="table-wide__range" style={{ gridRow: 8 }}>
+          58–71
+        </p>
+        <p className="table-wide__range" style={{ gridRow: 9 }}>
+          90–103
+        </p>
       </div>
-    </section>
+    </div>
   );
 }

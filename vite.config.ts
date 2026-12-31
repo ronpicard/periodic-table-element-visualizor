@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
@@ -11,7 +11,9 @@ export default defineConfig(({ mode }) => ({
       '@': path.resolve(__dirname, 'src'),
     },
   },
-  optimizeDeps: {
-    include: ['three', '@react-three/fiber'],
+  build: {
+    // Three.js loads on demand and cannot usefully be split further.
+    chunkSizeWarningLimit: 900,
   },
+  test: { environment: 'node' },
 }));
